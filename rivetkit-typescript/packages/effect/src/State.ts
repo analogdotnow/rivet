@@ -202,12 +202,13 @@ export const make = Effect.fnUntraced(function* <A, E, R>(
 				),
 			),
 	};
-	self.get = Effect.suspend(() => self[RuntimeTypeId].read());
+	const get = Effect.suspend(read);
+	self.get = get;
 	self.set = (value: A) => Semaphore.withPermit(semaphore, write(value));
 	self.getAndSet = (value: A) =>
 		Semaphore.withPermit(
 			semaphore,
-			Effect.flatMap(read(), (previous) =>
+			Effect.flatMap(get, (previous) =>
 				Effect.as(write(value), previous),
 			),
 		);
@@ -216,24 +217,24 @@ export const make = Effect.fnUntraced(function* <A, E, R>(
 	self.update = (f: (a: A) => A) =>
 		Semaphore.withPermit(
 			semaphore,
-			Effect.flatMap(read(), (a) => write(f(a))),
+			Effect.flatMap(get, (a) => write(f(a))),
 		);
 	self.updateEffect = <E2, R2>(f: (a: A) => Effect.Effect<A, E2, R2>) =>
 		Semaphore.withPermit(
 			semaphore,
-			Effect.flatMap(read(), (a) => Effect.flatMap(f(a), write)),
+			Effect.flatMap(get, (a) => Effect.flatMap(f(a), write)),
 		);
 	self.getAndUpdate = (f: (a: A) => A) =>
 		Semaphore.withPermit(
 			semaphore,
-			Effect.flatMap(read(), (previous) =>
+			Effect.flatMap(get, (previous) =>
 				Effect.as(write(f(previous)), previous),
 			),
 		);
 	self.getAndUpdateEffect = <E2, R2>(f: (a: A) => Effect.Effect<A, E2, R2>) =>
 		Semaphore.withPermit(
 			semaphore,
-			Effect.flatMap(read(), (previous) =>
+			Effect.flatMap(get, (previous) =>
 				Effect.flatMap(f(previous), (next) =>
 					Effect.as(write(next), previous),
 				),
@@ -242,7 +243,7 @@ export const make = Effect.fnUntraced(function* <A, E, R>(
 	self.updateAndGet = (f: (a: A) => A) =>
 		Semaphore.withPermit(
 			semaphore,
-			Effect.flatMap(read(), (a) => {
+			Effect.flatMap(get, (a) => {
 				const next = f(a);
 				return Effect.as(write(next), next);
 			}),
@@ -250,14 +251,14 @@ export const make = Effect.fnUntraced(function* <A, E, R>(
 	self.updateAndGetEffect = <E2, R2>(f: (a: A) => Effect.Effect<A, E2, R2>) =>
 		Semaphore.withPermit(
 			semaphore,
-			Effect.flatMap(read(), (a) =>
+			Effect.flatMap(get, (a) =>
 				Effect.flatMap(f(a), (next) => Effect.as(write(next), next)),
 			),
 		);
 	self.modify = <B>(f: (a: A) => readonly [B, A]) =>
 		Semaphore.withPermit(
 			semaphore,
-			Effect.flatMap(read(), (a) => {
+			Effect.flatMap(get, (a) => {
 				const [b, next] = f(a);
 				return Effect.as(write(next), b);
 			}),
@@ -267,7 +268,7 @@ export const make = Effect.fnUntraced(function* <A, E, R>(
 	) =>
 		Semaphore.withPermit(
 			semaphore,
-			Effect.flatMap(read(), (a) =>
+			Effect.flatMap(get, (a) =>
 				Effect.flatMap(f(a), ([b, next]) => Effect.as(write(next), b)),
 			),
 		);
