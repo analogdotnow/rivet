@@ -18,6 +18,10 @@
 			"workerd": "./src/mod.ts",
 			"browser": "./src/mod.browser.ts",
 			"default": "./src/mod.ts"
+		},
+		"./drizzle": {
+			"types": "./src/Drizzle.ts",
+			"default": "./src/Drizzle.ts"
 		}
 	},
 	"publishConfig": {
@@ -28,6 +32,10 @@
 				"workerd": "./dist/mod.js",
 				"browser": "./dist/mod.browser.js",
 				"default": "./dist/mod.js"
+			},
+			"./drizzle": {
+				"types": "./dist/Drizzle.d.ts",
+				"default": "./dist/Drizzle.js"
 			}
 		}
 	},
@@ -43,8 +51,14 @@
 		"@rivet-dev/workflows": "^1.1.1"
 	},
 	"peerDependencies": {
+		"drizzle-orm": "^1.0.0-rc.6",
 		"effect": "^4.0.0",
 		"rivetkit": "workspace:*"
+	},
+	"peerDependenciesMeta": {
+		"drizzle-orm": {
+			"optional": true
+		}
 	},
 	"devDependencies": {
 		"@arethetypeswrong/cli": "^0.18.3",
@@ -52,6 +66,7 @@
 		"@effect/vitest": "^4.0.0",
 		"@types/node": "^22.18.1",
 		"@vitest/coverage-v8": "^5.0.3",
+		"drizzle-orm": "1.0.0-rc.6",
 		"effect": "4.0.0",
 		"esbuild": "^0.27.3",
 		"publint": "^0.3.21",

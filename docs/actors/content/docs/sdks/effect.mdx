@@ -319,6 +319,33 @@ Each time an actor starts, the SDK runs these steps in order:
 
 See [SQLite](/docs/actors/sqlite) and [Input Parameters](/docs/actors/input) for the concepts. To pass the input from a client, see [Getting Actors](#getting-actors).
 
+#### Drizzle
+
+For typed queries in Effect, install `drizzle-orm@1.0.0-rc.6` and import `drizzle` from `@rivetkit/effect/drizzle`. Keep `db: db()` in the actor options. For example, the [quickstart](#quickstart) counter can read its existing table with a typed query.
+
+```ts
+import { drizzle } from "@rivetkit/effect/drizzle";
+import { defineRelations } from "drizzle-orm";
+import { integer, sqliteTable } from "drizzle-orm/sqlite-core";
+import * as Effect from "effect/Effect";
+import { Counter } from "./api";
+
+const counter = sqliteTable("counter", {
+	id: integer().primaryKey(),
+	count: integer().notNull(),
+});
+
+const getCount = Effect.gen(function* () {
+	const database = drizzle(yield* Counter.sql, {
+		relations: defineRelations({ counter }),
+	});
+	const [row] = yield* database.select().from(counter);
+	return row.count;
+}).pipe(Effect.orDie);
+```
+
+`database.transaction` uses the actor's `sql.withTransaction`. A failure or interruption rolls back the transaction. A nested transaction uses a savepoint. Handle query failures with `Effect.orDie` or map `EffectDrizzleQueryError` to an action error.
+
 ### Forking
 
 `fork` on the accessor of `MyActor.client` copies an actor into a new actor. The new actor starts on a copy of the source's database, runs `onFork` from the `toLayer` options one time, and then runs independently of the source:
