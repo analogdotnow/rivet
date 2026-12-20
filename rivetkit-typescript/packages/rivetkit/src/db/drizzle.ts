@@ -126,11 +126,7 @@ export function db<TSchema extends DrizzleSchema = Record<string, never>>({
 				target: SqliteDatabase | SqliteTransactionDatabase,
 				transactionScoped = false,
 			): DrizzleDatabase<TSchema> => {
-				const runSql = async (
-					query: string,
-					params: unknown[],
-					method: "run" | "all" | "values" | "get",
-				) => {
+				const runSql = async (query: string, params: unknown[]) => {
 					ensureOpen();
 					warnForManualTransaction(query, transactionScoped);
 
@@ -142,13 +138,7 @@ export function db<TSchema extends DrizzleSchema = Record<string, never>>({
 							query,
 							toSqliteBindings(params),
 						);
-						if (method === "run") {
-							return { rows: [] };
-						}
-						if (method === "get") {
-							return { rows: rows[0] };
-						}
-						return { rows };
+						return rows;
 					} finally {
 						const durationMs = performance.now() - start;
 						ctx.metrics?.trackSql(query, durationMs);
@@ -171,12 +161,21 @@ export function db<TSchema extends DrizzleSchema = Record<string, never>>({
 					params,
 					method,
 				) => {
-					return await runSql(query, params, method);
+					const rows = await runSql(query, params);
+					if (method === "run") {
+						return { rows: [] };
+					}
+					if (method === "get") {
+						return { rows: rows[0] };
+					}
+					return { rows };
 				};
 
 				const drizzleDb = drizzle(callback, {
 					schema,
 				}) as unknown as DrizzleDatabase<TSchema>;
+				drizzleDb.executeValues = (query, ...args) =>
+					runSql(query, args);
 				drizzleDb.execute = async <
 					TRow extends Record<string, unknown> = Record<
 						string,

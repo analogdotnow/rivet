@@ -315,7 +315,7 @@ Each time an actor starts, the SDK runs these steps in order:
 - A query can fail with a `SqlError`. An action handler cannot fail with it, so turn it into a defect with `Effect.orDie`, or map it to a declared error.
 - Handlers of one actor can run concurrently. Use `sql.withTransaction` for writes that must stay together.
 - `onCreate` and `onMigrate` cannot use the services that need an awake actor, such as `schedule`, `events` and `Actor.sleep`. RivetKit stops waiting for `onCreate` after 5 seconds and for `onMigrate` after the `onMigrateTimeout` actor option. A defect in either stops the actor before it wakes.
-- Columns that have the same name merge into one in a result row. Give them aliases, for example `SELECT a.id AS a_id, b.id AS b_id`.
+- Columns that have the same name merge into one in an object row. Give them aliases, for example `SELECT a.id AS a_id, b.id AS b_id`. With the built-in SQLite providers, `.values` preserves both columns in order.
 
 See [SQLite](/docs/actors/sqlite) and [Input Parameters](/docs/actors/input) for the concepts. To pass the input from a client, see [Getting Actors](#getting-actors).
 

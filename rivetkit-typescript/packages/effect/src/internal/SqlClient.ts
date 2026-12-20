@@ -3,7 +3,10 @@ import { Reactivity } from "effect/reactivity";
 import { SqlClient, type SqlConnection, SqlError, Statement } from "effect/sql";
 import type { RawAccess } from "rivetkit/db";
 
-type RivetkitDatabase = Pick<RawAccess, "execute" | "transaction">;
+type RivetkitDatabase = Pick<
+	RawAccess,
+	"execute" | "executeValues" | "transaction"
+>;
 
 const spanAttributes = [["db.system.name", "sqlite"]] as const;
 
@@ -13,7 +16,7 @@ const toSqlError = (cause: unknown, message: string, operation: string) =>
 	});
 
 const makeConnection = (
-	database: Pick<RawAccess, "execute">,
+	database: Pick<RawAccess, "execute" | "executeValues">,
 ): SqlConnection.Connection => {
 	const run = (sql: string, params: ReadonlyArray<unknown>) =>
 		Effect.tryPromise({
@@ -21,11 +24,16 @@ const makeConnection = (
 			catch: (cause) =>
 				toSqlError(cause, "Failed to execute statement", "execute"),
 		});
-	// RivetKit returns rows as objects whose keys follow column order.
 	const runValues = (sql: string, params: ReadonlyArray<unknown>) =>
-		Effect.map(run(sql, params), (rows) =>
-			rows.map((row) => Object.values(row)),
-		);
+		Effect.tryPromise({
+			try: () =>
+				database.executeValues?.(sql, ...params) ??
+				database
+					.execute(sql, ...params)
+					.then((rows) => rows.map((row) => Object.values(row))),
+			catch: (cause) =>
+				toSqlError(cause, "Failed to execute statement", "execute"),
+		});
 	const execute: SqlConnection.Connection["execute"] = (
 		sql,
 		params,
@@ -173,9 +181,8 @@ const beginRivetkitTransaction = (database: RivetkitDatabase) =>
  * `BEGIN` statements, so it does not interleave with other actor work.
  * Nested `withTransaction` calls use savepoints inside that transaction.
  *
- * RivetKit returns each row as an object keyed by column name, so duplicate
- * column names merge into one: `SELECT a.id, b.id` gives one `id`, also from
- * `.values`. Alias them (`SELECT a.id AS a_id, b.id AS b_id`).
+ * Use `.values` with the built-in SQLite provider to preserve duplicate
+ * column names. Object rows still need aliases for these columns.
  */
 export const makeSqlClient = Effect.fnUntraced(function* (
 	database: RivetkitDatabase,

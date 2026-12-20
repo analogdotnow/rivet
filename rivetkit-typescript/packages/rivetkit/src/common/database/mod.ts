@@ -113,13 +113,11 @@ export function db({
 				transactionScoped = false,
 				stateTransactionContext?: NativeStateTransactionContext,
 			): RawAccess => {
-				const client: RawAccess = {
-					execute: async <
-						TRow extends Record<string, unknown> = Record<
-							string,
-							unknown
-						>,
-					>(
+				const makeExecute =
+					<TRow>(
+						mapRow: (row: unknown[], columns: string[]) => TRow,
+					) =>
+					async (
 						query: string,
 						...args: unknown[]
 					): Promise<TRow[]> => {
@@ -153,9 +151,7 @@ export function db({
 									query,
 									bindings,
 								);
-								return rows.map((row) =>
-									rowToObject<TRow>(row, columns),
-								);
+								return rows.map((row) => mapRow(row, columns));
 							}
 
 							if (!hasMultipleStatements(query)) {
@@ -163,14 +159,13 @@ export function db({
 									query,
 									undefined,
 								);
-								return rows.map((row) =>
-									rowToObject<TRow>(row, columns),
-								);
+								return rows.map((row) => mapRow(row, columns));
 							}
 
-							return await execMultiStatement<TRow>(
+							return await execMultiStatement(
 								target,
 								query,
+								mapRow,
 							);
 						} finally {
 							const durationMs = performance.now() - start;
@@ -189,7 +184,13 @@ export function db({
 								});
 							}
 						}
-					},
+					};
+				const client: RawAccess = {
+					execute: <TRow extends Record<string, unknown>>(
+						query: string,
+						...args: unknown[]
+					) => makeExecute(rowToObject<TRow>)(query, ...args),
+					executeValues: makeExecute((row) => row),
 					transaction: async <T>(
 						callback: (tx: RawAccess) => Promise<T> | T,
 						options?: SqliteTransactionOptions,
@@ -292,19 +293,20 @@ function rowToObject<TRow extends Record<string, unknown>>(
 	return rowObj as TRow;
 }
 
-async function execMultiStatement<TRow extends Record<string, unknown>>(
+async function execMultiStatement<TRow>(
 	db: Pick<SqliteDatabase, "exec">,
 	query: string,
+	mapRow: (row: unknown[], columns: string[]) => TRow,
 ): Promise<TRow[]> {
-	const results: Record<string, unknown>[] = [];
+	const results: TRow[] = [];
 	let columnNames: string[] | null = null;
 	await db.exec(query, (row: unknown[], columns: string[]) => {
 		if (!columnNames) {
 			columnNames = columns;
 		}
-		results.push(rowToObject(row, columnNames));
+		results.push(mapRow(row, columnNames));
 	});
-	return results as TRow[];
+	return results;
 }
 
 async function withMigrationSavepoint<T>(

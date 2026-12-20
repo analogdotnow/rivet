@@ -258,6 +258,8 @@ export type RawAccess = {
 	 * Executes a raw SQL query.
 	 */
 	execute: ExecuteFunction;
+	/** Preserves column order and duplicate names for positional row mappers. */
+	executeValues?: (query: string, ...args: unknown[]) => Promise<unknown[][]>;
 	/** Runs a callback in an isolated SQLite transaction. */
 	transaction: <T>(
 		callback: (tx: RawAccess) => Promise<T> | T,
